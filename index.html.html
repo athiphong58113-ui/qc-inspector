@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QC Gemini Pro</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&family=Share+Tech+Mono&display=swap');
+  :root{
+    --bg:#060b12;--surface:#0d1825;--surface2:#152030;--border:#1a3a5c;
+    --accent:#00e5ff;--success:#00e676;--danger:#ff3d57;--warning:#ffd600;
+    --text:#ddeeff;--dim:#5a8aaa;--font:'Sarabun',sans-serif;--mono:'Share Tech Mono',monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100vh;}
+  body::after{content:'';position:fixed;inset:0;
+    background:repeating-linear-gradient(0deg,transparent,transparent 3px,rgba(0,229,255,0.008) 3px,rgba(0,229,255,0.008) 4px);
+    pointer-events:none;z-index:999;}
+
+  /* ── HEADER ── */
+  header{background:#0a1520;border-bottom:1px solid var(--border);
+    padding:10px 20px;display:flex;align-items:center;gap:14px;
+    position:sticky;top:0;z-index:100;}
+  .logo{width:36px;height:36px;border:2px solid var(--accent);border-radius:8px;
+    display:flex;align-items:center;justify-content:center;font-size:18px;
+    box-shadow:0 0 10px rgba(0,229,255,0.25);}
+  .brand h1{font-size:14px;font-weight:700;color:var(--accent);letter-spacing:2px;font-family:var(--mono);}
+  .brand p{font-size:10px;color:var(--dim);font-family:var(--mono);}
+
+  /* Work Order bar */
+  .wo-bar{display:flex;align-items:center;gap:8px;margin-left:20px;
+    padding:4px 10px;background:rgba(0,229,255,0.06);border:1px solid var(--border);
+    border-radius:8px;font-size:11px;}
+  .wo-bar label{color:var(--dim);font-family:var(--mono);white-space:nowrap;}
+  .wo-bar input{background:transparent;border:none;color:var(--accent);
+    font-family:var(--mono);font-size:12px;font-weight:700;width:120px;outline:none;}
+  .wo-bar input::placeholder{color:var(--border);}
+
+  /* Stats bar */
+  .stats-bar{display:flex;gap:10px;margin-left:auto;align-items:center;}
+  .stat-box{display:flex;flex-direction:column;align-items:center;
+    padding:3px 12px;border-radius:8px;border:1px solid;min-width:54px;}
+  .stat-box.ok-box{background:rgba(0,230,118,0.08);border-color:var(--success);}
+  .stat-box.ng-box{background:rgba(255,61,87,0.08);border-color:var(--danger);}
+  .stat-box.total-box{background:rgba(0,229,255,0.06);border-color:var(--border);}
+  .stat-n{font-size:20px;font-weight:700;font-family:var(--mono);line-height:1;}
+  .stat-n.ok{color:var(--success);}
+  .stat-n.ng{color:var(--danger);}
+  .stat-n.total{color:var(--accent);}
+  .stat-l{font-size:9px;color:var(--dim);font-family:var(--mono);}
+  .stat-rate{font-size:11px;font-family:var(--mono);color:var(--dim);padding:3px 8px;
+    background:rgba(0,0,0,0.3);border-radius:6px;border:1px solid var(--border);}
+
+  .hbadge{padding:4px 12px;border-radius:20px;font-size:10px;font-family:var(--mono);
+    font-weight:700;border:1px solid;display:flex;align-items:center;gap:6px;}
+  .hbadge.idle{background:rgba(0,230,118,0.08);border-color:var(--success);color:var(--success);}
+  .hbadge.busy{background:rgba(0,229,255,0.08);border-color:var(--accent);color:var(--accent);}
+  .hbadge.ng{background:rgba(255,61,87,0.1);border-color:var(--danger);color:var(--danger);}
+  .dot{width:6px;height:6px;border-radius:50%;background:currentColor;animation:blink 1.4s infinite;}
+  @keyframes blink{0%,100%{opacity:1;}50%{opacity:0.2;}}
+
+  /* ── MAIN GRID ── */
+  main{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:14px;max-width:1080px;margin:0 auto;}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:10px;overflow:hidden;}
+  .card-head{padding:9px 14px;background:var(--surface2);border-bottom:1px solid var(--border);
+    display:flex;align-items:center;gap:8px;font-size:11px;font-weight:700;
+    letter-spacing:1px;font-family:var(--mono);color:var(--dim);}
+  .card-head .hl{color:var(--accent);}
+
+  /* ── CAMERA ── */
+  .cam-wrap{position:relative;background:#000;aspect-ratio:4/3;
+    display:flex;align-items:center;justify-content:center;overflow:hidden;}
+  #videoEl,#capturedImg,#refImg{width:100%;height:100%;object-fit:cover;display:block;}
+  .cam-frame{position:absolute;inset:0;border:2px solid transparent;
+    pointer-events:none;transition:all 0.3s;}
+  .cam-frame.scan{border-color:var(--accent);}
+  .cam-frame.ok{border-color:var(--success);box-shadow:inset 0 0 30px rgba(0,230,118,0.1);}
+  .cam-frame.ng{border-color:var(--danger);box-shadow:inset 0 0 30px rgba(255,61,87,0.15);}
+  .scan-bar{position:absolute;left:0;right:0;height:2px;
+    background:linear-gradient(90deg,transparent,var(--accent),transparent);
+    animation:scanY 1.8s linear infinite;opacity:0;transition:opacity 0.3s;top:0;}
+  .scan-bar.on{opacity:1;}
+  @keyframes scanY{0%{top:0%;}100%{top:100%;}}
+  .cam-status{position:absolute;bottom:0;left:0;right:0;
+    background:rgba(6,11,18,0.88);padding:5px 12px;
+    font-size:10px;font-family:var(--mono);color:var(--dim);border-top:1px solid var(--border);}
+  .cam-status.ok{color:var(--success);}
+  .cam-status.ng{color:var(--danger);}
+  .empty-box{display:flex;flex-direction:column;align-items:center;justify-content:center;
+    height:100%;color:var(--dim);padding:30px;text-align:center;}
+  .empty-icon{font-size:40px;opacity:0.3;margin-bottom:10px;}
+
+  /* Countdown */
+  #cdOverlay{position:absolute;inset:0;display:none;flex-direction:column;
+    align-items:center;justify-content:center;background:rgba(6,11,18,0.6);
+    backdrop-filter:blur(2px);pointer-events:none;z-index:10;}
+  #cdOverlay.on{display:flex;}
+  .ring-wrap{position:relative;width:96px;height:96px;}
+  .ring-svg{width:96px;height:96px;transform:rotate(-90deg);}
+  .ring-bg{fill:none;stroke:rgba(255,255,255,0.08);stroke-width:6;}
+  .ring-fill{fill:none;stroke:var(--accent);stroke-width:6;stroke-linecap:round;
+    stroke-dasharray:226;stroke-dashoffset:226;}
+  .ring-center{position:absolute;inset:0;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;}
+  .ring-n{font-size:32px;font-weight:700;font-family:var(--mono);color:#fff;line-height:1;}
+  .ring-s{font-size:9px;color:var(--accent);font-family:var(--mono);}
+  .cd-lbl{margin-top:10px;font-size:11px;color:var(--accent);font-family:var(--mono);
+    background:rgba(6,11,18,0.9);padding:3px 12px;border-radius:20px;border:1px solid var(--border);}
+  .motion-strip{position:absolute;bottom:28px;left:8px;right:8px;pointer-events:none;z-index:9;}
+  .motion-row{display:flex;justify-content:space-between;font-size:9px;color:var(--dim);
+    font-family:var(--mono);margin-bottom:2px;}
+  .motion-track{height:3px;background:rgba(255,255,255,0.06);border-radius:2px;overflow:hidden;}
+  .motion-fill{height:100%;border-radius:2px;width:0%;transition:width 0.1s,background 0.2s;}
+
+  /* ── AI INFO STRIP ── */
+  .ai-strip{padding:8px 14px;border-top:1px solid var(--border);
+    background:rgba(0,229,255,0.03);font-size:11px;min-height:36px;
+    display:flex;align-items:center;gap:8px;}
+  .ai-tag{font-family:var(--mono);font-size:9px;color:var(--accent);
+    background:rgba(0,229,255,0.1);padding:2px 7px;border-radius:10px;white-space:nowrap;}
+  .ai-text{color:var(--dim);line-height:1.5;font-size:11px;}
+
+  /* ── AUTO ROW ── */
+  .auto-row{padding:8px 14px;border-top:1px solid var(--border);
+    display:flex;align-items:center;gap:10px;font-size:11px;color:var(--dim);}
+  .tog{position:relative;width:38px;height:21px;flex-shrink:0;}
+  .tog input{opacity:0;width:0;height:0;}
+  .tog-sl{position:absolute;inset:0;background:#1a3a5c;border-radius:11px;cursor:pointer;transition:background 0.3s;}
+  .tog-sl::before{content:'';position:absolute;width:15px;height:15px;left:3px;top:3px;
+    background:#fff;border-radius:50%;transition:transform 0.3s;}
+  .tog input:checked+.tog-sl{background:var(--accent);}
+  .tog input:checked+.tog-sl::before{transform:translateX(17px);}
+  .delay-wrap{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:10px;}
+  .delay-wrap input[type=range]{width:60px;accent-color:var(--accent);}
+  .delay-v{font-family:var(--mono);color:var(--accent);min-width:22px;}
+
+  /* Auto-reset row */
+  .reset-row{padding:6px 14px;border-top:1px solid var(--border);
+    display:flex;align-items:center;gap:10px;font-size:11px;color:var(--dim);}
+  .reset-row input[type=range]{width:60px;accent-color:var(--warning);}
+  .reset-v{font-family:var(--mono);color:var(--warning);min-width:30px;}
+
+  /* ── CONTROLS ── */
+  .controls{padding:10px 14px;display:flex;gap:7px;flex-wrap:wrap;}
+  .btn{padding:7px 14px;border-radius:7px;border:1px solid;font-family:var(--font);
+    font-size:12px;font-weight:600;cursor:pointer;transition:all 0.18s;
+    display:flex;align-items:center;gap:5px;}
+  .btn:disabled{opacity:0.3;cursor:not-allowed;}
+  .btn-cyan{background:var(--accent);border-color:var(--accent);color:#000;}
+  .btn-cyan:hover:not(:disabled){background:#00c4e0;}
+  .btn-green{background:rgba(0,230,118,0.1);border-color:var(--success);color:var(--success);}
+  .btn-green:hover:not(:disabled){background:rgba(0,230,118,0.2);}
+  .btn-ghost{background:transparent;border-color:var(--border);color:var(--dim);}
+  .btn-ghost:hover:not(:disabled){border-color:var(--accent);color:var(--accent);}
+  .btn-csv{background:rgba(255,214,0,0.1);border-color:var(--warning);color:var(--warning);}
+  .btn-csv:hover:not(:disabled){background:rgba(255,214,0,0.2);}
+
+  /* ── RESULT ── */
+  .result-card{grid-column:1/-1;}
+  .result-body{padding:16px 20px;display:flex;align-items:center;gap:18px;min-height:96px;transition:background 0.4s;}
+  .result-body.waiting{background:var(--surface2);}
+  .result-body.ok{background:linear-gradient(135deg,rgba(0,230,118,0.08),rgba(0,230,118,0.01));}
+  .result-body.ng{background:linear-gradient(135deg,rgba(255,61,87,0.12),rgba(255,61,87,0.01));}
+  @keyframes flash{0%,100%{opacity:1;}50%{opacity:0.5;}}
+  .flash{animation:flash 0.35s ease-in-out 6;}
+  .result-icon{font-size:52px;line-height:1;flex-shrink:0;}
+  .result-info{flex:1;}
+  .result-info h2{font-size:20px;font-weight:700;font-family:var(--mono);}
+  .result-info p{font-size:12px;color:var(--dim);margin-top:4px;}
+  .ai-reason{margin-top:10px;padding:10px 13px;background:rgba(0,0,0,0.3);
+    border-radius:8px;border:1px solid var(--border);font-size:12px;
+    line-height:1.7;color:var(--text);}
+  .ai-reason.ng-r{border-color:rgba(255,61,87,0.3);background:rgba(255,61,87,0.04);}
+  .ai-reason-tag{font-family:var(--mono);font-size:9px;color:var(--accent);
+    display:block;margin-bottom:5px;}
+  .ai-reason.ng-r .ai-reason-tag{color:var(--danger);}
+  /* Auto-reset countdown bar */
+  .auto-reset-bar{height:3px;background:var(--border);overflow:hidden;display:none;}
+  .auto-reset-fill{height:100%;background:var(--warning);width:100%;transition:width linear;}
+
+  /* ── LOG ── */
+  .log-card{grid-column:1/-1;}
+  .log-head-row{padding:8px 14px;display:flex;align-items:center;gap:8px;}
+  .log-list{max-height:130px;overflow-y:auto;padding:4px 14px 8px;}
+  .log-item{font-size:10px;font-family:var(--mono);padding:4px 0;
+    border-bottom:1px solid rgba(26,58,92,0.35);display:flex;gap:8px;}
+  .log-t{color:var(--dim);min-width:52px;}
+  .log-wo{color:var(--warning);min-width:60px;}
+  .log-item.ok .log-m{color:var(--success);}
+  .log-item.ng .log-m{color:var(--danger);}
+  .log-item.info .log-m{color:var(--accent);}
+
+  /* API key */
+  .api-card{grid-column:1/-1;padding:10px 16px;
+    background:var(--surface);border:1px solid var(--border);border-radius:10px;
+    display:flex;align-items:center;gap:10px;font-size:11px;}
+  .api-card label{color:var(--dim);font-family:var(--mono);white-space:nowrap;font-weight:700;}
+  .api-card input{flex:1;background:var(--surface2);border:1px solid var(--border);
+    color:var(--text);padding:6px 12px;border-radius:7px;font-family:var(--mono);
+    font-size:11px;outline:none;transition:border-color 0.2s;}
+  .api-card input:focus{border-color:var(--accent);}
+  .api-card input::placeholder{color:var(--border);}
+  .key-ok{color:var(--success);font-size:15px;}
+  .ref-badge{margin-left:auto;width:20px;height:20px;border-radius:50%;
+    background:#ff6b35;color:#fff;font-size:10px;font-weight:700;
+    display:flex;align-items:center;justify-content:center;}
+  .file-hint{font-size:10px;color:var(--dim);padding:2px 14px 8px;font-family:var(--mono);}
+  canvas,input[type=file]{display:none;}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">🔍</div>
+  <div class="brand">
+    <h1>QC GEMINI PRO</h1>
+    <p>AI Vision · Fast Mode · Production Ready</p>
+  </div>
+  <!-- Work Order -->
+  <div class="wo-bar">
+    <label>WO#</label>
+    <input type="text" id="woInput" placeholder="คำสั่งผลิต..." maxlength="20">
+  </div>
+  <!-- Stats -->
+  <div class="stats-bar">
+    <div class="stat-box ok-box"><span class="stat-n ok" id="statOK">0</span><span class="stat-l">PASS</span></div>
+    <div class="stat-box ng-box"><span class="stat-n ng" id="statNG">0</span><span class="stat-l">FAIL</span></div>
+    <div class="stat-box total-box"><span class="stat-n total" id="statTotal">0</span><span class="stat-l">TOTAL</span></div>
+    <div class="stat-rate" id="statRate">—%</div>
+  </div>
+  <div class="hbadge idle" id="hbadge" style="margin-left:12px"><div class="dot"></div><span id="hbtext">READY</span></div>
+</header>
+
+<main>
+  <!-- API KEY -->
+  <div class="api-card">
+    <label>🔑 Gemini API Key:</label>
+    <input type="password" id="apiKey" placeholder="AIzaSy..." autocomplete="off">
+    <span class="key-ok" id="keyOk" style="display:none">✓</span>
+    <span style="font-size:10px;color:var(--dim)">Billing เปิดแล้ว — ไม่มี Quota Error</span>
+    <a href="https://aistudio.google.com/app/apikey" target="_blank"
+      style="font-size:10px;color:var(--accent);text-decoration:none;white-space:nowrap">รับ Key →</a>
+  </div>
+
+  <!-- CAMERA -->
+  <div class="card">
+    <div class="card-head">📷 &nbsp;<span class="hl">กล้องตรวจสอบ</span></div>
+    <div class="cam-wrap" id="camWrap">
+      <video id="videoEl" autoplay playsinline muted style="display:none"></video>
+      <canvas id="snapCanvas"></canvas>
+      <img id="capturedImg" style="display:none" alt="">
+      <div class="empty-box" id="emptyCam"><div class="empty-icon">📷</div><p>กดเปิดกล้อง</p></div>
+      <div class="scan-bar" id="scanBar"></div>
+      <div class="cam-frame scan" id="camFrame"></div>
+      <div id="cdOverlay">
+        <div class="ring-wrap">
+          <svg class="ring-svg" viewBox="0 0 96 96">
+            <circle class="ring-bg" cx="48" cy="48" r="36"/>
+            <circle class="ring-fill" id="ringFill" cx="48" cy="48" r="36"/>
+          </svg>
+          <div class="ring-center"><span class="ring-n" id="ringN">3</span><span class="ring-s">s</span></div>
+        </div>
+        <div class="cd-lbl">นิ่งแล้ว — กำลังนับ...</div>
+      </div>
+      <div class="motion-strip" id="motStrip" style="display:none">
+        <div class="motion-row"><span>MOTION</span><span id="motPct">0%</span></div>
+        <div class="motion-track"><div class="motion-fill" id="motFill"></div></div>
+      </div>
+      <div class="cam-status" id="camSt">เปิดกล้องเพื่อเริ่มใช้งาน</div>
+    </div>
+    <!-- AI reason strip -->
+    <div class="ai-strip" id="aiStrip">
+      <span class="ai-tag">AI</span>
+      <span class="ai-text" id="aiStripText" style="color:var(--dim)">ผลวิเคราะห์จะแสดงที่นี่</span>
+    </div>
+    <!-- Auto-reset bar -->
+    <div class="auto-reset-bar" id="resetBar">
+      <div class="auto-reset-fill" id="resetFill"></div>
+    </div>
+    <div class="auto-row">
+      <label class="tog"><input type="checkbox" id="autoTog" checked><div class="tog-sl"></div></label>
+      <span style="font-weight:700;color:var(--text);font-size:11px">🤖 จับภาพอัตโนมัติ</span>
+      <div class="delay-wrap">
+        <span>หน่วง</span>
+        <input type="range" id="delaySlider" min="1" max="5" value="3">
+        <span class="delay-v" id="delayV">3s</span>
+      </div>
+    </div>
+    <div class="reset-row">
+      <label class="tog"><input type="checkbox" id="autoResetTog" checked><div class="tog-sl"></div></label>
+      <span style="font-size:11px;color:var(--text);font-weight:600">🔄 รีเซ็ตอัตโนมัติหลังตรวจ</span>
+      <div class="delay-wrap">
+        <span>รอ</span>
+        <input type="range" id="resetSlider" min="2" max="10" value="4">
+        <span class="reset-v" id="resetV">4s</span>
+      </div>
+    </div>
+    <div class="controls">
+      <button class="btn btn-cyan" id="btnCam">📸 เปิดกล้อง</button>
+      <button class="btn btn-green" id="btnSnap" disabled>✅ ถ่ายและตรวจ</button>
+      <button class="btn btn-ghost" id="btnReset" disabled>🔄 รีเซ็ต</button>
+    </div>
+  </div>
+
+  <!-- REFERENCE -->
+  <div class="card">
+    <div class="card-head">📁 &nbsp;<span class="hl">ภาพมาตรฐาน</span><span class="ref-badge" id="refBadge">0</span></div>
+    <div class="cam-wrap">
+      <img id="refImg" style="display:none;width:100%;height:100%;object-fit:cover;" alt="">
+      <div class="empty-box" id="emptyRef"><div class="empty-icon">🖼️</div><p>อัพโหลดภาพมาตรฐาน</p></div>
+    </div>
+    <div class="ai-strip" id="refAiStrip">
+      <span class="ai-tag">AI อ่านได้</span>
+      <span class="ai-text" id="refAiText" style="color:var(--dim)">—</span>
+    </div>
+    <div class="controls">
+      <button class="btn btn-cyan" id="btnUpload">📂 อัพโหลดภาพ</button>
+      <button class="btn btn-green" id="btnSaveRef" disabled>💾 บันทึกจากกล้อง</button>
+    </div>
+    <div class="file-hint">AI จะอ่านรหัสรุ่นจากภาพมาตรฐานอัตโนมัติ</div>
+    <input type="file" id="fileIn" accept="image/*">
+  </div>
+
+  <!-- RESULT -->
+  <div class="card result-card">
+    <div class="card-head">📊 &nbsp;<span class="hl">ผลการตรวจสอบ</span>
+      <span style="margin-left:auto;font-family:var(--mono);font-size:10px;color:var(--dim)" id="lastTime">—</span>
+    </div>
+    <div class="result-body waiting" id="resultBody">
+      <div class="result-icon" id="resIcon">⏳</div>
+      <div class="result-info">
+        <h2 id="resTitle" style="color:var(--dim)">รอการตรวจสอบ</h2>
+        <p id="resDesc">ถ่ายภาพชิ้นงานเพื่อให้ AI ตรวจสอบรหัสรุ่น</p>
+        <div class="ai-reason" id="aiReason" style="display:none">
+          <span class="ai-reason-tag">🤖 Gemini AI วิเคราะห์:</span>
+          <span id="aiReasonText"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- LOG -->
+  <div class="card log-card">
+    <div class="card-head">
+      📋 &nbsp;<span class="hl">ประวัติการตรวจ</span>
+      <div style="margin-left:auto;display:flex;gap:6px">
+        <button class="btn btn-csv" id="btnCSV" style="padding:3px 10px;font-size:10px">⬇ Export CSV</button>
+        <button class="btn btn-ghost" id="btnClearLog" style="padding:3px 10px;font-size:10px">ล้าง</button>
+      </div>
+    </div>
+    <div class="log-list" id="logList">
+      <div class="log-item info"><span class="log-t">--:--</span><span class="log-wo"></span><span class="log-m">ระบบพร้อม — กรอก API Key แล้วเปิดกล้อง</span></div>
+    </div>
+  </div>
+</main>
+
+<!-- เสียงเตือน NG (Web Audio API) -->
+<script>
+/* ═══════════════════════════════════════
+   SOUND — Web Audio API (ไม่ต้องไฟล์เสียง)
+═══════════════════════════════════════ */
+function playNG() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    [0,200,400].forEach(delay => {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.connect(g); g.connect(ctx.destination);
+      o.frequency.value = 440;
+      o.type = 'square';
+      g.gain.setValueAtTime(0.3, ctx.currentTime + delay/1000);
+      g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + delay/1000 + 0.15);
+      o.start(ctx.currentTime + delay/1000);
+      o.stop(ctx.currentTime + delay/1000 + 0.15);
+    });
+  } catch(e) {}
+}
+function playOK() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.connect(g); g.connect(ctx.destination);
+    o.frequency.value = 880;
+    o.type = 'sine';
+    g.gain.setValueAtTime(0.2, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.3);
+    o.start(ctx.currentTime);
+    o.stop(ctx.currentTime + 0.3);
+  } catch(e) {}
+}
+
+/* ═══════════════════════════════════════
+   DOM
+═══════════════════════════════════════ */
+const videoEl    = document.getElementById('videoEl');
+const snapCanvas = document.getElementById('snapCanvas');
+const capturedImg= document.getElementById('capturedImg');
+const refImg     = document.getElementById('refImg');
+const emptyRef   = document.getElementById('emptyRef');
+const emptyCam   = document.getElementById('emptyCam');
+const camFrame   = document.getElementById('camFrame');
+const scanBar    = document.getElementById('scanBar');
+const camSt      = document.getElementById('camSt');
+const cdOverlay  = document.getElementById('cdOverlay');
+const ringFill   = document.getElementById('ringFill');
+const ringN      = document.getElementById('ringN');
+const motStrip   = document.getElementById('motStrip');
+const motFill    = document.getElementById('motFill');
+const motPct     = document.getElementById('motPct');
+const aiStrip    = document.getElementById('aiStrip');
+const aiStripText= document.getElementById('aiStripText');
+const refAiText  = document.getElementById('refAiText');
+const resetBar   = document.getElementById('resetBar');
+const resetFill  = document.getElementById('resetFill');
+const btnCam     = document.getElementById('btnCam');
+const btnSnap    = document.getElementById('btnSnap');
+const btnReset   = document.getElementById('btnReset');
+const btnUpload  = document.getElementById('btnUpload');
+const btnSaveRef = document.getElementById('btnSaveRef');
+const btnCSV     = document.getElementById('btnCSV');
+const btnClearLog= document.getElementById('btnClearLog');
+const fileIn     = document.getElementById('fileIn');
+const autoTog    = document.getElementById('autoTog');
+const autoResetTog=document.getElementById('autoResetTog');
+const delaySlider= document.getElementById('delaySlider');
+const delayV     = document.getElementById('delayV');
+const resetSlider= document.getElementById('resetSlider');
+const resetV     = document.getElementById('resetV');
+const apiKey     = document.getElementById('apiKey');
+const keyOk      = document.getElementById('keyOk');
+const woInput    = document.getElementById('woInput');
+const hbadge     = document.getElementById('hbadge');
+const hbtext     = document.getElementById('hbtext');
+const refBadge   = document.getElementById('refBadge');
+const statOK     = document.getElementById('statOK');
+const statNG     = document.getElementById('statNG');
+const statTotal  = document.getElementById('statTotal');
+const statRate   = document.getElementById('statRate');
+const resultBody = document.getElementById('resultBody');
+const resIcon    = document.getElementById('resIcon');
+const resTitle   = document.getElementById('resTitle');
+const resDesc    = document.getElementById('resDesc');
+const aiReason   = document.getElementById('aiReason');
+const aiReasonText=document.getElementById('aiReasonText');
+const lastTime   = document.getElementById('lastTime');
+const logList    = document.getElementById('logList');
+
+/* ═══════════════════════════════════════
+   STATE
+═══════════════════════════════════════ */
+let stream=null, refData=null, refCode='', capturedData=null;
+let checkCount=0, okCount=0, ngCount=0;
+let logRecords=[]; // สำหรับ CSV
+let prevFrame=null, cdInterval=null, motRAF=null;
+let isCounting=false, autoLock=false, resetTimer=null;
+const CIRC=226, MC=80, MR=60, MT=18;
+const GEMINI='https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=';
+
+/* ── Load saved ── */
+try{
+  apiKey.value=localStorage.getItem('qc_pro_key')||'';
+  if(apiKey.value.startsWith('AIza')) keyOk.style.display='inline';
+  const r=localStorage.getItem('qc_pro_ref');
+  const rc=localStorage.getItem('qc_pro_code')||'';
+  if(r){refImg.src=r;refImg.style.display='block';emptyRef.style.display='none';
+    refData=r;refCode=rc;refBadge.textContent='1';btnSaveRef.disabled=false;
+    refAiText.textContent=rc||'(ยังไม่ได้อ่าน)';}
+}catch(e){}
+
+/* ── Controls ── */
+apiKey.addEventListener('input',()=>{
+  const v=apiKey.value.trim();
+  keyOk.style.display=v.startsWith('AIza')?'inline':'none';
+  try{localStorage.setItem('qc_pro_key',v);}catch(e){}
+});
+delaySlider.addEventListener('input',()=>delayV.textContent=delaySlider.value+'s');
+resetSlider.addEventListener('input',()=>resetV.textContent=resetSlider.value+'s');
+autoTog.addEventListener('change',()=>{
+  if(!stream)return;
+  if(autoTog.checked){motStrip.style.display='block';startMotion();}
+  else{motStrip.style.display='none';cancelCD();stopMotion();}
+});
+btnClearLog.addEventListener('click',()=>{logList.innerHTML='';logRecords=[];addLog('info','','ล้างประวัติ');});
+
+/* ═══════════════════════════════════════
+   CSV EXPORT
+═══════════════════════════════════════ */
+btnCSV.addEventListener('click',()=>{
+  if(!logRecords.length){alert('ยังไม่มีข้อมูล');return;}
+  const header='วันที่,เวลา,WO,ผล,รหัสรุ่นมาตรฐาน,รหัสรุ่นที่ตรวจ,เหตุผล,เวลาที่ใช้(s)\n';
+  const rows=logRecords.map(r=>[r.date,r.time,r.wo,r.result,r.refCode,r.capCode,'"'+r.reason+'"',r.elapsed].join(',')).join('\n');
+  const blob=new Blob(['\uFEFF'+header+rows],{type:'text/csv;charset=utf-8'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  const today=new Date().toLocaleDateString('th-TH').replace(/\//g,'-');
+  a.download='QC_Report_'+today+'.csv';
+  a.click();
+  addLog('info','','Export CSV: '+logRecords.length+' รายการ');
+});
+
+/* ═══════════════════════════════════════
+   STATS
+═══════════════════════════════════════ */
+function updateStats(isOk){
+  if(isOk) okCount++; else ngCount++;
+  const total=okCount+ngCount;
+  statOK.textContent=okCount;
+  statNG.textContent=ngCount;
+  statTotal.textContent=total;
+  statRate.textContent=total?Math.round(okCount/total*100)+'%':'—%';
+}
+
+/* ═══════════════════════════════════════
+   CAMERA
+═══════════════════════════════════════ */
+btnCam.addEventListener('click',async()=>{
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1280}},audio:false});
+    videoEl.srcObject=stream;videoEl.style.display='block';
+    emptyCam.style.display='none';capturedImg.style.display='none';
+    btnSnap.disabled=false;
+    btnCam.textContent='🔴 กล้องเปิดอยู่';btnCam.disabled=true;
+    scanBar.classList.add('on');
+    camSt.textContent='วางกล่องในกรอบ';
+    setHB('busy','SCANNING');
+    addLog('info','','เปิดกล้องสำเร็จ');
+    videoEl.addEventListener('loadeddata',()=>{
+      if(autoTog.checked){motStrip.style.display='block';startMotion();}
+    },{once:true});
+  }catch(e){
+    addLog('ng','','เปิดกล้องไม่ได้: '+e.message);
+    alert('ไม่สามารถเปิดกล้องได้');
+  }
+});
+
+btnSnap.addEventListener('click',()=>{cancelCD();stopMotion();doCapture();});
+btnReset.addEventListener('click',()=>doReset());
+
+/* ═══════════════════════════════════════
+   REFERENCE
+═══════════════════════════════════════ */
+btnUpload.addEventListener('click',()=>fileIn.click());
+fileIn.addEventListener('change',async e=>{
+  const f=e.target.files[0];if(!f)return;
+  const reader=new FileReader();
+  reader.onload=async ev=>{
+    await setRef(ev.target.result);
+    addLog('info','','โหลดภาพมาตรฐาน: '+f.name);
+  };
+  reader.readAsDataURL(f);fileIn.value='';
+});
+btnSaveRef.addEventListener('click',async()=>{
+  if(!capturedData){addLog('ng','','ถ่ายภาพก่อนแล้วค่อยบันทึก');return;}
+  await setRef(capturedData);
+  addLog('info','','บันทึกภาพมาตรฐานจากกล้อง');
+});
+
+async function setRef(dataUrl){
+  refImg.src=dataUrl;refImg.style.display='block';emptyRef.style.display='none';
+  refData=dataUrl;refBadge.textContent='1';btnSaveRef.disabled=false;
+  try{localStorage.setItem('qc_pro_ref',dataUrl);}catch(e){}
+  // อ่านรหัสรุ่นจากภาพมาตรฐาน
+  const key=apiKey.value.trim();
+  if(!key){refAiText.textContent='(กรอก API Key เพื่ออ่านอัตโนมัติ)';return;}
+  refAiText.textContent='กำลังอ่าน...';
+  try{
+    const b64=dataUrl.split(',')[1];
+    const res=await fetch(GEMINI+key,{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({contents:[{parts:[
+        {inline_data:{mime_type:'image/jpeg',data:b64}},
+        {text:'อ่านรหัสรุ่นบนกล่องนี้ให้แม่นยำ (เช่น OO, OOO) ตอบ JSON เท่านั้น: {"model":"..."}'}
+      ]}],generationConfig:{maxOutputTokens:60,temperature:0}})});
+    const d=await res.json();
+    const txt=d.candidates?.[0]?.content?.parts?.[0]?.text||'';
+    const m=txt.match(/"model"\s*:\s*"([^"]+)"/);
+    refCode=m?m[1].trim():txt.replace(/[^A-Z0-9]/g,'').slice(0,6);
+    refAiText.textContent=refCode||'(อ่านไม่ได้)';
+    try{localStorage.setItem('qc_pro_code',refCode);localStorage.setItem('qc_pro_ref',dataUrl);}catch(e){}
+  }catch(e){refAiText.textContent='(เชื่อมต่อไม่ได้)';}
+}
+
+/* ═══════════════════════════════════════
+   CAPTURE & AI COMPARE (FAST — 1 call)
+═══════════════════════════════════════ */
+function doCapture(){
+  if(!stream)return;
+  // ยกเลิก auto-reset ถ้ามี
+  if(resetTimer){clearTimeout(resetTimer);resetTimer=null;resetBar.style.display='none';}
+  snapCanvas.width=videoEl.videoWidth||640;
+  snapCanvas.height=videoEl.videoHeight||480;
+  snapCanvas.getContext('2d').drawImage(videoEl,0,0);
+  const dataUrl=snapCanvas.toDataURL('image/jpeg',0.85); // ลด quality ประหยัด token
+  capturedImg.src=dataUrl;capturedImg.style.display='block';
+  videoEl.style.display='none';capturedData=dataUrl;
+  scanBar.classList.remove('on');motStrip.style.display='none';
+  camSt.textContent='🤖 AI กำลังวิเคราะห์...';
+  btnReset.disabled=false;btnSaveRef.disabled=false;
+  setHB('busy','AI...');
+  aiStripText.textContent='กำลังประมวลผล...';aiStripText.style.color='var(--accent)';
+  compareWithAI(dataUrl);
+}
+
+async function compareWithAI(capDataUrl){
+  const key=apiKey.value.trim();
+  if(!key){
+    showResult(false,'กรุณากรอก API Key','ใส่ Gemini API Key ในช่องด้านบน');
+    setHB('idle','READY');return;
+  }
+  if(!refData){
+    showResult(false,'ยังไม่มีภาพมาตรฐาน','อัพโหลดหรือบันทึกภาพมาตรฐานก่อน');
+    setHB('idle','READY');return;
+  }
+
+  const t0=Date.now();
+  const b64ref=refData.split(',')[1];
+  const b64cap=capDataUrl.split(',')[1];
+
+  // ── FAST: 1 call — อ่านชิ้นงาน + เปรียบเทียบกับ refCode ที่มีอยู่ ──
+  const fastPrompt = refCode
+    ? 'รหัสรุ่นมาตรฐาน: "'+refCode+'"\nดูภาพนี้: อ่านรหัสรุ่นบนกล่อง เปรียบเทียบกับมาตรฐาน\nถ้าตรงกัน = PASS ถ้าต่างกัน = FAIL\nตอบ 3 บรรทัด:\nREAD: (รหัสรุ่นที่อ่านได้)\nPASS หรือ FAIL\nเหตุผล: (1 ประโยค)'
+    : 'ภาพที่ 1 = มาตรฐาน, ภาพที่ 2 = ชิ้นงาน\nเปรียบเทียบรหัสรุ่นบนกล่อง\nถ้าตรงกัน = PASS ถ้าต่างกัน = FAIL\nตอบ 3 บรรทัด:\nREAD: (รหัสรุ่นชิ้นงาน)\nPASS หรือ FAIL\nเหตุผล: (1 ประโยค)';
+
+  const parts=refCode
+    ? [{inline_data:{mime_type:'image/jpeg',data:b64cap}},{text:fastPrompt}]
+    : [{inline_data:{mime_type:'image/jpeg',data:b64ref}},{inline_data:{mime_type:'image/jpeg',data:b64cap}},{text:fastPrompt}];
+
+  try{
+    const res=await fetch(GEMINI+key,{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({contents:[{parts}],
+        generationConfig:{maxOutputTokens:120,temperature:0}})});
+    const d=await res.json();
+
+    if(d.error){
+      const msg=d.error.message||'';
+      showResult(false,'AI Error',msg.slice(0,100));
+      setHB('idle','ERROR');
+      addLog('ng',woInput.value,'API Error: '+msg.slice(0,60));
+      return;
+    }
+
+    const reply=d.candidates?.[0]?.content?.parts?.[0]?.text||'';
+    const lines=reply.trim().split('\n').filter(l=>l.trim());
+    const readLine=lines.find(l=>/^READ:/i.test(l.trim()))||'';
+    const capCode=(readLine.replace(/^READ:/i,'').trim())||'?';
+    const verdictLine=lines.find(l=>/^(PASS|FAIL)/i.test(l.trim()))||'';
+    const isPass=/^PASS/i.test(verdictLine.trim());
+    const reasonLine=lines.find(l=>/^เหตุผล/i.test(l.trim())||(!(/^(READ|PASS|FAIL)/i.test(l.trim()))&&l.trim().length>3))||'';
+    const reason=reasonLine.replace(/^เหตุผล\s*:/i,'').trim()||
+      (isPass?'รหัสรุ่นตรงกับมาตรฐาน':'รหัสรุ่นไม่ตรงกับมาตรฐาน');
+
+    const elapsed=((Date.now()-t0)/1000).toFixed(1);
+    checkCount++;
+    updateStats(isPass);
+    showResult(isPass,
+      isPass?'ชิ้นงานผ่านมาตรฐาน':'NG — ไม่ตรงมาตรฐาน!',
+      reason,capCode,elapsed);
+    addLog(isPass?'ok':'ng',woInput.value,
+      (isPass?'PASS ✅':'FAIL ❌')+' | มาตรฐาน:"'+refCode+'" ชิ้นงาน:"'+capCode+'" | '+reason.slice(0,50)+' ('+elapsed+'s)');
+
+    // บันทึกสำหรับ CSV
+    const now=new Date();
+    logRecords.push({
+      date:now.toLocaleDateString('th-TH'),
+      time:now.toLocaleTimeString('th-TH'),
+      wo:woInput.value||'-',
+      result:isPass?'PASS':'FAIL',
+      refCode:refCode||'-',
+      capCode,
+      reason:reason.replace(/"/g,"'"),
+      elapsed
+    });
+
+    if(isPass) playOK(); else playNG();
+
+    // Auto-reset
+    if(autoResetTog.checked){
+      const sec=parseInt(resetSlider.value);
+      resetBar.style.display='block';
+      resetFill.style.transition='none';resetFill.style.width='100%';
+      setTimeout(()=>{
+        resetFill.style.transition=`width ${sec}s linear`;
+        resetFill.style.width='0%';
+      },50);
+      resetTimer=setTimeout(()=>{doReset();},sec*1000);
+    }
+
+  }catch(e){
+    showResult(false,'เชื่อมต่อไม่ได้',e.message);
+    addLog('ng',woInput.value,'Error: '+e.message.slice(0,60));
+    setHB('idle','ERROR');
+  }
+}
+
+/* ═══════════════════════════════════════
+   RESET
+═══════════════════════════════════════ */
+function doReset(){
+  if(resetTimer){clearTimeout(resetTimer);resetTimer=null;}
+  resetBar.style.display='none';
+  capturedImg.style.display='none';capturedData=null;
+  autoLock=false;prevFrame=null;
+  aiStripText.textContent='ผลวิเคราะห์จะแสดงที่นี่';aiStripText.style.color='var(--dim)';
+  if(stream){
+    videoEl.style.display='block';scanBar.classList.add('on');
+    camSt.textContent='วางกล่องในกรอบ';camSt.className='cam-status';
+    if(autoTog.checked){motStrip.style.display='block';startMotion();}
+  }
+  camFrame.className='cam-frame scan';
+  resultBody.className='result-body waiting';
+  resIcon.textContent='⏳';resTitle.textContent='รอการตรวจสอบ';
+  resTitle.style.color='var(--dim)';resDesc.textContent='ถ่ายภาพชิ้นงานเพื่อให้ AI ตรวจสอบรหัสรุ่น';
+  aiReason.style.display='none';
+  btnReset.disabled=true;
+  setHB('busy','SCANNING');
+}
+
+/* ═══════════════════════════════════════
+   RESULT UI
+═══════════════════════════════════════ */
+function showResult(isOk,title,reason,capCode,elapsed){
+  resultBody.className='result-body '+(isOk?'ok':'ng')+(isOk?'':' flash');
+  resIcon.textContent=isOk?'✅':'🚨';
+  resTitle.textContent=title;
+  resTitle.style.color=isOk?'var(--success)':'var(--danger)';
+  resDesc.textContent=elapsed?'ใช้เวลา '+elapsed+'s | มาตรฐาน: "'+refCode+'" | ตรวจได้: "'+(capCode||'?')+'"':'';
+  if(reason){
+    aiReason.style.display='block';
+    aiReason.className='ai-reason'+(isOk?'':' ng-r');
+    aiReasonText.textContent=reason;
+  }
+  const t=new Date().toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  lastTime.textContent=t;
+  camFrame.className='cam-frame '+(isOk?'ok':'ng');
+  camSt.textContent=isOk?'✅ PASS — ผ่านมาตรฐาน':'🚨 NG — ไม่ผ่านมาตรฐาน!';
+  camSt.className='cam-status '+(isOk?'ok':'ng');
+  aiStripText.textContent=reason||'—';
+  aiStripText.style.color=isOk?'var(--success)':'var(--danger)';
+  setHB(isOk?'idle':'ng',isOk?'PASS ✅':'FAIL ❌');
+  if(!isOk) setTimeout(()=>resultBody.classList.remove('flash'),2500);
+}
+
+/* ═══════════════════════════════════════
+   MOTION DETECTION
+═══════════════════════════════════════ */
+const motCanvas=document.createElement('canvas');
+function startMotion(){if(motRAF)return;prevFrame=null;loopM();}
+function stopMotion(){if(motRAF){cancelAnimationFrame(motRAF);motRAF=null;}}
+function loopM(){
+  if(!stream||!autoTog.checked||autoLock)return;
+  if(videoEl.readyState<2){motRAF=requestAnimationFrame(loopM);return;}
+  motCanvas.width=MC;motCanvas.height=MR;
+  const ctx=motCanvas.getContext('2d');
+  ctx.drawImage(videoEl,0,0,MC,MR);
+  const cur=ctx.getImageData(0,0,MC,MR).data;
+  if(prevFrame){
+    let diff=0;
+    for(let i=0;i<cur.length;i+=4){
+      if(Math.abs(cur[i]-prevFrame[i])>MT||Math.abs(cur[i+1]-prevFrame[i+1])>MT||Math.abs(cur[i+2]-prevFrame[i+2])>MT)diff++;
+    }
+    const pct=Math.min(100,Math.round(diff/(MC*MR)*400));
+    motFill.style.width=pct+'%';
+    motFill.style.background=pct<12?'var(--success)':pct<35?'var(--warning)':'var(--danger)';
+    motPct.textContent=pct+'%';
+    if(pct<12&&!isCounting)startCD();
+    else if(pct>=12&&isCounting)cancelCD();
+  }
+  prevFrame=new Uint8ClampedArray(cur);
+  motRAF=requestAnimationFrame(loopM);
+}
+function startCD(){
+  isCounting=true;
+  const total=parseInt(delaySlider.value)*1000;
+  let elapsed=0;const iv=50;
+  cdOverlay.classList.add('on');
+  ringN.textContent=delaySlider.value;
+  ringFill.style.strokeDashoffset=CIRC;
+  cdInterval=setInterval(()=>{
+    elapsed+=iv;
+    ringN.textContent=elapsed>=total?'📸':Math.ceil((total-elapsed)/1000);
+    ringFill.style.strokeDashoffset=CIRC*(1-elapsed/total);
+    if(elapsed>=total){
+      clearInterval(cdInterval);cdInterval=null;
+      autoLock=true;isCounting=false;stopMotion();
+      setTimeout(()=>{cdOverlay.classList.remove('on');doCapture();},80);
+    }
+  },iv);
+}
+function cancelCD(){
+  if(cdInterval){clearInterval(cdInterval);cdInterval=null;}
+  isCounting=false;cdOverlay.classList.remove('on');
+  ringFill.style.strokeDashoffset=CIRC;
+}
+
+function setHB(cls,txt){hbadge.className='hbadge '+cls;hbtext.textContent=txt;}
+
+function addLog(type,wo,msg){
+  const t=new Date().toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'});
+  const el=document.createElement('div');
+  el.className='log-item '+type;
+  el.innerHTML='<span class="log-t">'+t+'</span>'
+    +(wo?'<span class="log-wo">'+wo+'</span>':'<span class="log-wo"></span>')
+    +'<span class="log-m">'+msg+'</span>';
+  logList.prepend(el);
+  if(logList.children.length>80)logList.lastChild.remove();
+}
+</script>
+</body>
+</html>
